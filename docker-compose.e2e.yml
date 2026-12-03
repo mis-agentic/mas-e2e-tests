@@ -1,0 +1,7 @@
+# 一次拉起所有 Agent 做 e2e。目前只有 ERP Agent 做好。
+# 用法：docker compose -f docker-compose.e2e.yml up -d --build
+# 前提：各 Agent repo 跟本 repo 放在同一層資料夾，且各自的 .env 已設定。
+include:
+  - ../erp-agent/docker-compose.yml
+  # - ../Optimization-Strategy-Agent/docker-compose.yml
+  # - ../Risk_agent/docker-compose.yml

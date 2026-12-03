@@ -1,0 +1,36 @@
+[project]
+name = "mas-e2e-tests"
+version = "0.1.0"
+description = "企業外匯避險 Multi-Agent System 的跨 Agent 契約、整合與情境測試"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "httpx>=0.28,<1",
+  "jsonschema>=4.23,<5",
+  "pytest>=8,<10",
+  "python-dotenv>=1,<2",
+  "ruff>=0.11,<1",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+  "contract: 只讀 contracts/ 的離線契約測試，不需要任何服務",
+  "e2e: 需要真的把 Agent 跑起來（設定 .env 的 URL 與 API key）",
+  "scenario: 業務規則情境（避險上限、辯論退回等）",
+  "eval: LLM 行為評測，會呼叫模型、花錢、較慢",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

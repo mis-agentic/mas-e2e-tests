@@ -1,0 +1,42 @@
+# mas-e2e-tests
+
+企業跨國資金與外匯避險 Multi-Agent System 的**跨 Agent 測試**。
+各 Agent 自己的單元測試留在各自 repo；這裡只測 Agent 之間的契約與整條流程。
+
+## 資料夾配置
+
+本 repo 要跟其他 Agent repo 放在同一層：
+
+```
+agentic_course/
+├── erp-agent/
+├── Optimization-Strategy-Agent/
+├── Risk_agent/
+└── mas-e2e-tests/   ← 這裡
+```
+
+## 測試分類
+
+| 目錄 | marker | 需要服務？ | 內容 |
+| --- | --- | --- | --- |
+| `tests/contract/` | `contract` | 否 | 各 Agent 輸入／輸出是否符合 `contracts/` 的 JSON Schema |
+| `tests/e2e/` | `e2e` | 是 | 對真的在跑的 Agent 打 API、走完整流程 |
+| `tests/scenarios/` | `scenario` | 視情況 | 避險上限 80%、辯論退回、重送不重複拋帳 |
+| `tests/eval/` | `eval` | 是（會呼叫 LLM） | Agent 行為穩定度 |
+
+## 執行
+
+```bash
+uv sync
+uv run pytest -m contract          # 離線契約測試
+cp .env.example .env               # 填 ERP_API_URL / ERP_API_KEY
+uv run pytest -m e2e               # 需先在 ../erp-agent 跑 docker compose up
+uv run pytest                      # 全部（沒設定的會 skip）
+```
+
+ERP 契約有變更時：
+
+```bash
+uv run python scripts/sync_contracts.py
+git diff contracts/
+```
