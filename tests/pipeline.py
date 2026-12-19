@@ -164,6 +164,22 @@ class Pipeline:
         )  # fmt: skip
         return out
 
+    def revise(self, previous: dict, result: dict) -> subprocess.CompletedProcess[str]:
+        """Strategy 依 Risk 退回結果升版（--revise）。成功時 .request 是新版；exit 3 代表拒絕。"""
+        if not (STRATEGY / "strategy" / "revise.py").is_file():
+            pytest.skip("Strategy 還沒有 --revise（Optimization-Strategy-Agent PR #1）")
+        name = self._name("revise")
+        prev = write(self.workdir / f"{name}-previous.json", previous)
+        res = write(self.workdir / f"{name}-review.json", result)
+        out = self.workdir / f"{name}-request.json"
+        done = subprocess.run(
+            [sys.executable, "-m", "strategy", "--policy", str(self.policy_path),
+             "--revise", str(prev), "--review", str(res), "--output", str(out)],
+            cwd=STRATEGY, capture_output=True, text=True, timeout=300,
+        )  # fmt: skip
+        done.request = read(out) if done.returncode == 0 else None  # type: ignore[attr-defined]
+        return done
+
     def strategy_refuses(self, data: dict) -> subprocess.CompletedProcess[str]:
         name = self._name("strategy")
         source = write(self.workdir / f"{name}-input.json", data)

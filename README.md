@@ -46,7 +46,7 @@ uv run pytest tests/e2e tests/scenarios -v
 | `tests/pipeline.py` | 共用流程：一次 session 產一份真的 ERP 報告與 Risk 規範包 |
 | `tests/e2e/test_erp_strategy_risk.py` | 正常流程走到 Risk 核准、送測通過 |
 | `tests/e2e/test_handoff_rejections.py` | 交接出錯要被擋：ERP 未驗證、庫存不明、hash 被竄改、資料過期、手續費不符… |
-| `tests/scenarios/test_risk_policy.py` | 避險上限 80% 的邊界值 |
+| `tests/scenarios/test_risk_policy.py` | 避險上限 80% 的邊界值；Strategy ⇄ Risk 退回升版、到重算上限會停（需 Strategy 有 `--revise`） |
 
 ERP 在自己的 `.venv` 用暫存 SQLite 跑（`scripts/erp_export_report.py`），Strategy 和 Risk 在本 repo 的環境跑；
 市場報價與庫存還沒有對應的 Agent，先用 `mocks/fx_agent.py`。Risk 的產物會寫在

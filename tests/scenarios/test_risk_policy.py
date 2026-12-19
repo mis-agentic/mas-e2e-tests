@@ -67,9 +67,54 @@ def test_hedge_ratio_exactly_80_percent_is_accepted(pipeline: Pipeline) -> None:
     assert "INT_HEDGE_CAP" not in failed_rules(result)
 
 
-@pytest.mark.skip(reason="等 Strategy / Risk 的辯論迴圈")
-def test_debate_loop_terminates() -> None:
-    """Strategy ⇄ Risk 來回有上限，超過要停下並回報，不能無限迴圈。"""
+def test_debate_loop_reaches_approval(pipeline: Pipeline) -> None:
+    """Risk 退回（REOPTIMIZE）→ Strategy 同案升版 → Risk 核准。"""
+    v1, _, _ = _hedge_cap_case(pipeline, "debate-ok", TICK)
+    r1 = pipeline.review(v1)
+    assert r1["review"]["required_action"] == "REOPTIMIZE", failed_rules(r1)
+
+    done = pipeline.revise(v1, r1)
+    assert done.returncode == 0, done.stderr
+    v2 = done.request
+    assert v2["proposal"]["version"] == 2
+    for key in ("case_id", "context_hash"):
+        assert v2[key] == v1[key], key
+    assert v2["proposal"]["proposal_id"] == v1["proposal"]["proposal_id"]
+
+    r2 = pipeline.review(v2)
+    assert r2["review"]["decision"] == "APPROVE", failed_rules(r2)
+    assert r2["review"]["review_attempt"] == 2
+    assert r2["delivery"]["status"] == "PASSED", r2["delivery"].get("reason")
+
+
+def test_debate_loop_terminates(pipeline: Pipeline) -> None:
+    """Strategy ⇄ Risk 來回有上限，超過要停下並回報，不能無限迴圈。
+
+    每一版都故意灌超過上限；到 Risk 的 max_review_attempts 時兩邊都要停。
+    """
+    maximum = pipeline.policy["calibration"]["max_review_attempts"]
+    request, _, _ = _hedge_cap_case(pipeline, "debate-stop", TICK)
+    for attempt in range(1, maximum + 1):
+        result = pipeline.review(request)
+        assert result["review"]["decision"] == "REJECT"
+        assert result["review"]["review_attempt"] == attempt
+        done = pipeline.revise(request, result)
+        if attempt == maximum:
+            assert result["review"]["required_action"] == "STOP_FOR_MANUAL_REVIEW"
+            assert done.returncode == 3, "到上限了 Strategy 還在產生新版"
+            assert "STOP_FOR_MANUAL_REVIEW" in done.stderr
+            break
+        assert done.returncode == 0, done.stderr
+        request = done.request
+        request["proposal"]["legs"][0]["notional"] = str(
+            Decimal(request["proposal"]["legs"][0]["notional"]) * 2
+        )  # 下一版也灌爆
+
+    # Risk 也不再收這個案件
+    request["proposal"]["version"] += 1
+    closed = pipeline.review(request)
+    assert closed["review"]["decision"] == "REJECT"
+    assert "CASE_CLOSED" in failed_rules(closed)
 
 
 @pytest.mark.skip(reason="等 Execution Agent API")
