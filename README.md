@@ -34,6 +34,17 @@ uv run pytest -m e2e               # 需先在 ../erp-agent 跑 docker compose u
 uv run pytest                      # 全部（沒設定的會 skip）
 ```
 
+ERP → Strategy → Risk 串接（不需 docker／.env，約 10 秒）：
+
+```bash
+(cd ../erp-agent && uv sync)       # 第一次要先裝 ERP 的環境
+uv run pytest tests/e2e/test_erp_strategy_risk.py -v
+```
+
+ERP 在自己的 `.venv` 用暫存 SQLite 跑（`scripts/erp_export_report.py`），Strategy 和 Risk 在本 repo 的環境跑；
+市場報價與庫存還沒有對應的 Agent，先用 `mocks/fx_agent.py`。Risk 的產物會寫在
+`../Risk_agent/artifacts/mas-e2e/`（Risk 不准寫到自己 repo 以外，已被 gitignore）。
+
 ERP 契約有變更時：
 
 ```bash

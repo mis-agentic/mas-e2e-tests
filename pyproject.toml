@@ -13,9 +13,19 @@ dev = [
   "python-dotenv>=1,<2",
   "ruff>=0.11,<1",
 ]
+# Strategy 與 Risk 沒有自己的 venv，跨 Agent 測試直接在這個環境 import／呼叫它們。
+# 版本跟著 ../Optimization-Strategy-Agent/requirements.txt 與 ../Risk_agent/requirements.txt。
+agents = [
+  "jsonschema[format-nongpl]>=4.18,<5",
+  "mcp>=2.3,<3",
+  "numpy",
+  "scipy>=1.11",
+  "sqlalchemy>=2.0.36,<2.1",
+]
 
 [tool.uv]
 package = false
+default-groups = ["dev", "agents"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
