@@ -34,16 +34,26 @@ uv run pytest -m e2e               # 需先在 ../erp-agent 跑 docker compose u
 uv run pytest                      # 全部（沒設定的會 skip）
 ```
 
-ERP → Strategy → Risk 串接（不需 docker／.env，約 10 秒）：
+ERP → Strategy → Risk 串接（不需 docker／.env，約 15 秒）：
 
 ```bash
 (cd ../erp-agent && uv sync)       # 第一次要先裝 ERP 的環境
-uv run pytest tests/e2e/test_erp_strategy_risk.py -v
+uv run pytest tests/e2e tests/scenarios -v
 ```
+
+| 檔案 | 內容 |
+| --- | --- |
+| `tests/pipeline.py` | 共用流程：一次 session 產一份真的 ERP 報告與 Risk 規範包 |
+| `tests/e2e/test_erp_strategy_risk.py` | 正常流程走到 Risk 核准、送測通過 |
+| `tests/e2e/test_handoff_rejections.py` | 交接出錯要被擋：ERP 未驗證、庫存不明、hash 被竄改、資料過期、手續費不符… |
+| `tests/scenarios/test_risk_policy.py` | 避險上限 80% 的邊界值 |
 
 ERP 在自己的 `.venv` 用暫存 SQLite 跑（`scripts/erp_export_report.py`），Strategy 和 Risk 在本 repo 的環境跑；
 市場報價與庫存還沒有對應的 Agent，先用 `mocks/fx_agent.py`。Risk 的產物會寫在
-`../Risk_agent/artifacts/mas-e2e/`（Risk 不准寫到自己 repo 以外，已被 gitignore）。
+`../Risk_agent/artifacts/mas-e2e/`（Risk 不准寫到自己 repo 以外，已被 gitignore）：
+全部通過會自動刪掉，有失敗或設 `MAS_E2E_KEEP=1` 會保留。
+
+`tests/e2e/test_erp_live.py` 打的是 docker 裡的 ERP，服務沒開時會 skip。
 
 ERP 契約有變更時：
 

@@ -45,4 +45,13 @@ def erp_client() -> Iterator[httpx.Client]:
         headers={"X-API-Key": env["ERP_API_KEY"]},
         timeout=30,
     ) as client:
+        try:
+            client.get("/healthz", timeout=3)
+        except httpx.TransportError:
+            url = env["ERP_API_URL"]
+            pytest.skip(f"連不上 {url}（ERP 服務沒開？到 ../erp-agent docker compose up）")
         yield client
+
+
+# ERP → Strategy → Risk 串接的 session fixture（tests/e2e 與 tests/scenarios 共用）
+from tests.pipeline import pipeline  # noqa: E402, F401

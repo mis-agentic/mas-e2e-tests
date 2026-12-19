@@ -1,18 +1,70 @@
-"""業務規則情境。Risk Agent 介面定好後，把 skip 拿掉並實作。"""
+"""業務規則情境：拿真的 ERP 報告＋Strategy 提案，改一個部位的避險量再送 Risk。
+
+避險上限是 Risk 的 INT_HEDGE_CAP：每個部位「既有＋新增避險本金 ≤ max_hedge_ratio × |淨曝險|」。
+需要旁邊三個 Agent repo（見 tests/pipeline.py），CI 上沒有時會 skip。
+"""
+
+from __future__ import annotations
+
+from decimal import ROUND_DOWN, Decimal
 
 import pytest
 
+from tests.pipeline import Pipeline, failed_rules
+
 pytestmark = pytest.mark.scenario
 
-
-@pytest.mark.skip(reason="等 Risk Agent API")
-def test_hedge_ratio_above_80_percent_is_rejected() -> None:
-    """提案避險比例 > 曝險部位 80% → Risk 必須退回。"""
+TICK = Decimal("0.0001")  # 金額一律四位小數
 
 
-@pytest.mark.skip(reason="等 Risk Agent API")
-def test_hedge_ratio_exactly_80_percent_is_accepted() -> None:
-    """邊界值：剛好 80% 應通過（跟 Risk 負責人確認是 > 還是 >=）。"""
+def _hedge_cap_case(pipeline: Pipeline, label: str, extra: Decimal) -> tuple[dict, str, Decimal]:
+    """挑最大的一個已避險部位，把它的避險總量設成「上限（四位小數無條件捨去）＋ extra」。"""
+    request = pipeline.new_case(label)
+    ratio = Decimal(pipeline.policy["limits"]["max_hedge_ratio"])
+    exposures = {
+        f"{r['entity_id']}|{r['period']}|{r['currency']}": abs(Decimal(r["net_exposure"]))
+        for r in request["erp_context"]["report"]["exposures"]
+    }
+    legs = request["proposal"]["legs"]
+    key = max({leg["exposure_key"] for leg in legs}, key=lambda k: exposures[k])
+    mine = [leg for leg in legs if leg["exposure_key"] == key]
+    target = (ratio * exposures[key]).quantize(TICK, rounding=ROUND_DOWN) + extra
+    current = sum(Decimal(leg["notional"]) for leg in mine)
+    # 等比例放大，最後一腿吸收四捨五入差，讓總量精確等於 target
+    for leg in mine[:-1]:
+        leg["notional"] = str((Decimal(leg["notional"]) * target / current).quantize(TICK))
+    mine[-1]["notional"] = str(target - sum(Decimal(leg["notional"]) for leg in mine[:-1]))
+    assert sum(Decimal(leg["notional"]) for leg in mine) == target
+    return request, key, ratio * exposures[key]
+
+
+def _hedge_cap_check(result: dict, key: str) -> dict:
+    checks = [
+        c for c in result["review"]["checks"]
+        if c["rule_id"] == "INT_HEDGE_CAP" and c.get("field") == key
+    ]  # fmt: skip
+    assert len(checks) == 1, f"找不到 {key} 的 INT_HEDGE_CAP 檢查"
+    return checks[0]
+
+
+def test_hedge_ratio_above_80_percent_is_rejected(pipeline: Pipeline) -> None:
+    """提案避險比例 > 曝險部位 80%（只多 0.0001）→ Risk 必須退回。"""
+    request, key, cap = _hedge_cap_case(pipeline, "cap-over", TICK)
+    result = pipeline.review(request)
+    assert result["review"]["decision"] == "REJECT"
+    assert _hedge_cap_check(result, key)["status"] == "FAIL", cap
+    assert result["delivery"] is None
+
+
+def test_hedge_ratio_exactly_80_percent_is_accepted(pipeline: Pipeline) -> None:
+    """邊界值：剛好在上限（Risk 用 <=）這條規則要過。
+
+    只看該部位的 INT_HEDGE_CAP；其他規則（剩餘曝險、單筆上限…）不在這個情境的範圍內。
+    """
+    request, key, cap = _hedge_cap_case(pipeline, "cap-exact", Decimal(0))
+    result = pipeline.review(request)
+    assert _hedge_cap_check(result, key)["status"] == "PASS", cap
+    assert "INT_HEDGE_CAP" not in failed_rules(result)
 
 
 @pytest.mark.skip(reason="等 Strategy / Risk 的辯論迴圈")
