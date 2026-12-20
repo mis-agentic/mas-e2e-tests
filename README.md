@@ -45,6 +45,8 @@ uv run pytest tests/e2e tests/scenarios -v
 | --- | --- |
 | `tests/pipeline.py` | 共用流程：一次 session 產一份真的 ERP 報告與 Risk 規範包 |
 | `tests/e2e/test_erp_strategy_risk.py` | 正常流程走到 Risk 核准、送測通過 |
+| `tests/contract/test_fx_contract.py` | FX 要給的 `market` 格式；真的 FX Agent（`../FNiggaAgent`）目前缺什麼（xfail） |
+| `tests/e2e/test_fx_handoff.py` | 報價過期、缺幣別／月份、匯率方向反了（xfail） |
 | `tests/e2e/test_handoff_rejections.py` | 交接出錯要被擋：ERP 未驗證、庫存不明、hash 被竄改、資料過期、手續費不符… |
 | `tests/scenarios/test_risk_policy.py` | 避險上限 80% 的邊界值；Strategy ⇄ Risk 退回升版、到重算上限會停（需 Strategy 有 `--revise`） |
 

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "snapshot_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$"
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "quote_convention": {
+      "const": "TWD_PER_FOREIGN"
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "SYNTHETIC_DEMO",
+            "ERP_LEDGER",
+            "BANK_QUOTE"
+          ]
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "kind",
+        "reference"
+      ],
+      "additionalProperties": false
+    },
+    "quotes": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY"
+            ]
+          },
+          "spot_twd": {
+            "type": "string",
+            "pattern": "^(?!0+(?:\\.0+)?$)[0-9]{1,16}(?:\\.[0-9]{1,8})?$"
+          },
+          "forward_rates": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "properties": {
+                "period": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                },
+                "rate_twd": {
+                  "type": "string",
+                  "pattern": "^(?!0+(?:\\.0+)?$)[0-9]{1,16}(?:\\.[0-9]{1,8})?$"
+                }
+              },
+              "required": [
+                "period",
+                "rate_twd"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "spot_twd",
+          "forward_rates"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "as_of",
+    "quote_convention",
+    "source",
+    "quotes"
+  ],
+  "additionalProperties": false
+}
